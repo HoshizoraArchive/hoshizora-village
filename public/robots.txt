@@ -1,9 +1,17 @@
 # 星空Village robots.txt
-# AI学習・AI検索インデックス用のMetaクローラーはお断りします (2026-11-30)
+# AI学習・AI検索インデックス用のクローラーはお断りします (2026-11-30)
 User-agent: meta-externalagent
-Disallow: /
-
 User-agent: meta-webindexer
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: PerplexityBot
+User-agent: Amazonbot
 Disallow: /
 
 User-agent: *
