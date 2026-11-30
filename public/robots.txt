@@ -1,0 +1,10 @@
+# 星空Village robots.txt
+# AI学習・AI検索インデックス用のMetaクローラーはお断りします (2026-11-30)
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: meta-webindexer
+Disallow: /
+
+User-agent: *
+Allow: /
