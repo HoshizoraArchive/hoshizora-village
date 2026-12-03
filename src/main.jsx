@@ -6,6 +6,7 @@ import "./onboardingProfileGuideSync.js";
 import "./onboardingProfileFollowthrough.js";
 import "./onboardingSkipExperience.js";
 import App from "./App.jsx";
+import PrivateAiRoom from "./PrivateAiRoom.jsx";
 import BetaUsageAdminApp from "./BetaUsageAdminApp.jsx";
 import SignupOpenAdminApp from "./SignupOpenAdminApp.jsx";
 import "./authSessionDisplay.js";
@@ -47,7 +48,9 @@ const isSignupOpenAdminRoute = normalizedPath === "/admin/signup-opens";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    {isBetaUsageAdminRoute ? (
+    {normalizedPath === "/admin/ai-room" ? (
+      <PrivateAiRoom />
+    ) : isBetaUsageAdminRoute ? (
       <BetaUsageAdminApp />
     ) : isSignupOpenAdminRoute ? (
       <SignupOpenAdminApp />

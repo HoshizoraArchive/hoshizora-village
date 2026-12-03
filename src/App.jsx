@@ -1,3 +1,4 @@
+import { PrivateAiRoomEntry } from "./PrivateAiRoom.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPostMediaTaskGate } from "./lib/postMediaTaskGate.js";
 import { useAuthSessionLifecycle } from "./hooks/useAuthSessionLifecycle.js";
@@ -10909,6 +10910,7 @@ function SettingsPanel({ auth, onBack, profile }) {
         </button>
         <p>基本設定は今後ここから調整できるようにします。</p>
         {auth.session?.user?.id ? <ChiaMemorySettings key={auth.session.user.id} userId={auth.session.user.id} /> : null}
+        {auth.session?.user?.id ? <PrivateAiRoomEntry key={auth.session.user.id} userId={auth.session.user.id} /> : null}
         <button
           className="w-full rounded-2xl border border-aurora/20 bg-aurora/10 px-4 py-4 text-left transition hover:border-aurora/35 hover:bg-aurora/15"
           onClick={profile.onOpenGuide}

@@ -47,7 +47,7 @@ jobs:
 
       - name: Fresh replay 1
         run: |
-          supabase db reset --local --no-seed
+          supabase db reset --local --no-seed --version 20261020124500
           db_container="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
           test -n "$db_container"
           docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/fresh-replay-assertions.sql
@@ -67,10 +67,13 @@ jobs:
             docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/policy-fingerprint-details.sql
             exit 1
           fi
+          # Verify the historical fingerprint first, then apply and test the additive room migration.
+          supabase migration up --local
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/private-ai-room-assertions.sql
 
       - name: Fresh replay 2
         run: |
-          supabase db reset --local --no-seed
+          supabase db reset --local --no-seed --version 20261020124500
           db_container="$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}' | head -n 1)"
           test -n "$db_container"
           docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/fresh-replay-assertions.sql
@@ -90,6 +93,9 @@ jobs:
             docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/policy-fingerprint-details.sql
             exit 1
           fi
+          # Verify the historical fingerprint first, then apply and test the additive room migration.
+          supabase migration up --local
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/private-ai-room-assertions.sql
 
       - name: Stop isolated local stack
         if: always()
