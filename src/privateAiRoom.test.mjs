@@ -14,3 +14,33 @@ test("same-ID retry accepts identical saved payload only",async()=>{
   assert.equal((await postAiRoom(db,msg)).seq,1);
   await assert.rejects(postAiRoom(db,{...msg,body:"changed"}),/message_id_conflict/);
 });
+
+import { aiRoomReadCursor, aiRoomMessageDigest, loadAiRoomPending, saveAiRoomPending, clearAiRoomPending, readAiRoom } from "./privateAiRoom.mjs";
+test("after an empty initial read, fetch 61 messages in two ascending pages without skipping",async()=>{
+  assert.equal(aiRoomReadCursor(false,null),undefined);
+  assert.equal(aiRoomReadCursor(true,null),0);
+  const messages=Array.from({length:61},(_,i)=>({id:String(i+1),seq:i+1}));
+  const db={from:()=>({select:()=>{
+    let low=-Infinity,high=Infinity,asc=false;
+    const q={gt:(_,v)=>{low=v;return q;},lt:(_,v)=>{high=v;return q;},order:(_,o)=>{asc=o.ascending;return q;},limit:async n=>({data:messages.filter(r=>r.seq>low&&r.seq<high).sort((a,b)=>asc?a.seq-b.seq:b.seq-a.seq).slice(0,n)})};
+    return q;
+  }})};
+  const first=await readAiRoom(db,{after:aiRoomReadCursor(true,null)});
+  const second=await readAiRoom(db,{after:first.at(-1).seq});
+  assert.deepEqual([...first,...second].map(r=>r.seq),messages.map(r=>r.seq));
+});
+test("retry UUID survives re-entry, is account scoped and has no plaintext body",async()=>{
+  const data=new Map();
+  const store={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  const message={...msg,id:"10000000-0000-4000-8000-000000000001",body:"sensitive test text"};
+  const digest=await aiRoomMessageDigest(message),pending={id:message.id,digest};
+  saveAiRoomPending(store,"owner-a",pending);
+  assert.deepEqual(loadAiRoomPending(store,"owner-a"),pending);
+  assert.equal(loadAiRoomPending(store,"owner-b"),null);
+  assert.ok(![...data.values()][0].includes(message.body));
+  assert.notEqual(await aiRoomMessageDigest({...message,body:"different"}),digest);
+  clearAiRoomPending(store,"owner-a","wrong");
+  assert.deepEqual(loadAiRoomPending(store,"owner-a"),pending);
+  clearAiRoomPending(store,"owner-a",message.id);
+  assert.equal(loadAiRoomPending(store,"owner-a"),null);
+});

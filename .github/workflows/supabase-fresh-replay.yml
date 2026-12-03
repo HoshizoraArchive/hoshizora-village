@@ -70,6 +70,14 @@ jobs:
           # Verify the historical fingerprint first, then apply and test the additive room migration.
           supabase migration up --local
           docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/private-ai-room-assertions.sql
+          # Re-run existing regression assertions against the final schema.
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/resonance-rate-limit-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/abuse-controls-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/profile-column-privacy-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/profile-text-limit-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/chia-star-letter-reply-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/chia-dot-atomic-guards-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/chia-dot-discovery-fairness-assertions.sql
 
       - name: Fresh replay 2
         run: |
@@ -96,6 +104,14 @@ jobs:
           # Verify the historical fingerprint first, then apply and test the additive room migration.
           supabase migration up --local
           docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/private-ai-room-assertions.sql
+          # Re-run existing regression assertions against the final schema.
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/resonance-rate-limit-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/abuse-controls-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/profile-column-privacy-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/profile-text-limit-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/chia-star-letter-reply-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/chia-dot-atomic-guards-assertions.sql
+          docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/chia-dot-discovery-fairness-assertions.sql
 
       - name: Stop isolated local stack
         if: always()

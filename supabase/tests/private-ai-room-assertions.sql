@@ -38,4 +38,40 @@ do $$ begin
     raise exception 'anon read allowed';
   exception when insufficient_privilege then null; end;
 end $$;
+reset role;
+insert into public.ai_room_agent_keys(actor,key_fingerprint,enabled) values ('gapukun',repeat('a',64),true);
+set local role authenticated;
+do $$ begin
+  begin
+    perform public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000001',floor(extract(epoch from clock_timestamp()))::bigint,'{"action":"read"}'::jsonb);
+    raise exception 'authenticated agent RPC allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role service_role;
+do $$
+declare
+  now_epoch bigint := floor(extract(epoch from clock_timestamp()))::bigint;
+  reply jsonb;
+  payload jsonb := '{"action":"send","id":"fa100000-0000-4000-8000-000000000011","recipient":"muse","body":"signed test"}';
+begin
+  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000001',now_epoch,payload);
+  if reply->>'code' is distinct from 'ok' or reply->'message'->>'sender_role' is distinct from 'gapukun' then raise exception 'agent send failed: %',reply; end if;
+  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000001',now_epoch,payload);
+  if reply->>'code' is distinct from 'replayed' then raise exception 'nonce replay allowed'; end if;
+  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000002',now_epoch,payload);
+  if reply->>'code' is distinct from 'ok' or (select count(*) from public.ai_room_messages where id='fa100000-0000-4000-8000-000000000011') <> 1 then raise exception 'message retry failed'; end if;
+  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000003',now_epoch-61,'{"action":"read"}');
+  if reply->>'code' is distinct from 'expired' then raise exception 'stale request allowed'; end if;
+  reply:=public.ai_room_agent_action('muse',repeat('a',64),'fa200000-0000-4000-8000-000000000004',now_epoch,'{"action":"read"}');
+  if reply->>'code' is distinct from 'forbidden' then raise exception 'other identity allowed'; end if;
+  update public.ai_room_agent_keys set enabled=false where actor='gapukun';
+  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000005',now_epoch,'{"action":"read"}');
+  if reply->>'code' is distinct from 'forbidden' then raise exception 'revoked key allowed'; end if;
+  update public.ai_room_agent_keys set enabled=true where actor='gapukun';
+  delete from public.ai_room_owner;
+  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000006',now_epoch,payload);
+  if reply->>'code' is distinct from 'unavailable' then raise exception 'revoked owner allowed'; end if;
+end $$;
+reset role;
 rollback;

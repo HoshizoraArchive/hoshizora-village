@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabaseClient";
-import { AI_ROOM_PATH, AI_ROOM_ROLES, AI_ROOM_PAGE_SIZE, getAiRoomOwner, readAiRoom, postAiRoom, mergeAiRoomMessages, validAiRoomBody } from "./privateAiRoom.mjs";
+import { AI_ROOM_PATH, AI_ROOM_ROLES, AI_ROOM_PAGE_SIZE, getAiRoomOwner, readAiRoom, postAiRoom, mergeAiRoomMessages, validAiRoomBody, aiRoomReadCursor, aiRoomMessageDigest, loadAiRoomPending, saveAiRoomPending, clearAiRoomPending, findAiRoomMessage } from "./privateAiRoom.mjs";
 
 const roomButton = "rounded-xl border border-indigo-300/25 bg-indigo-300/10 px-4 py-2 text-sm font-bold text-indigo-100 disabled:opacity-40";
 const tones = { owner: "text-indigo-200", gapukun: "text-sky-200", muse: "text-fuchsia-200", dottore: "text-emerald-200" };
@@ -45,11 +45,11 @@ export default function PrivateAiRoom() {
     }
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event,session) => {
       const next = session?.user?.id ?? null;
-      ++generation;
+      const scheduled = ++generation;
       if(next !== identityRef.current) {
         identityRef.current=next; setIdentity(null); setStatus("checking");
       }
-      setTimeout(() => { if(live) void check(session); },0);
+      setTimeout(() => { if(live && scheduled===generation) void check(session); },0);
     });
     const initial = generation;
     supabase.auth.getSession().then(({data}) => { if(live && generation === initial) void check(data?.session); }).catch(() => { if(live && generation === initial) setStatus("unavailable"); });
@@ -77,49 +77,62 @@ function Room({userId}) {
   const [recipient,setRecipient]=useState("all");
   const [pending,setPending]=useState(null);
   const [error,setError]=useState("");
-  const [denied,setDenied]=useState(false);
-  const state=useRef({live:false,reading:false,writing:false,rows:[],loaded:false,cursor:null});
+  const [accessIssue,setAccessIssue]=useState(null);
+  const state=useRef(null);
   const list=useRef(null);
   const scrollBottom=useRef(true);
+  const active=s=>s===state.current&&s.live;
   async function authorized() {
-    try {
-      const {data,error}=await supabase.auth.getSession();
-      if(error||data?.session?.user?.id!==userId) return false;
-      return await getAiRoomOwner(supabase,userId);
-    } catch { return false; }
+    const {data,error}=await supabase.auth.getSession();
+    if(error)throw error;
+    if(data?.session?.user?.id!==userId)return false;
+    return getAiRoomOwner(supabase,userId);
   }
-  function deny() {
-    if(!state.current.live)return;
-    state.current.rows=[];setRows([]);setDraft("");setPending(null);setDenied(true);
+  function hide(s,issue) {
+    if(!active(s))return;
+    s.rows=[];s.loaded=false;s.cursor=null;
+    setRows([]);setLoaded(false);setOlder(false);
+    if(issue==="denied")setDraft("");
+    setAccessIssue(issue);
+    // Never clear retry metadata here: authorization can fail after a commit.
   }
-  function accept(newRows) {
-    const merged=mergeAiRoomMessages(state.current.rows,newRows);
-    state.current.rows=merged;setRows(merged);
+  async function checkAccess(s) {
+    try{
+      const allowed=await authorized();
+      if(!active(s))return false;
+      if(!allowed){hide(s,"denied");return false;}
+      return true;
+    }catch{hide(s,"unavailable");return false;}
+  }
+  function accept(s,newRows) {
+    const merged=mergeAiRoomMessages(s.rows,newRows);
+    s.rows=merged;setRows(merged);
   }
   async function refresh(mode="latest") {
     const s=state.current;
-    if(!s.live||s.reading)return;
-    s.reading=true;
+    if(!s?.live||s.inFlight)return;
+    s.inFlight=true;setBusy(true);
     try {
-      if(!(await authorized())) { deny();return; }
-      if(!s.live)return;
+      if(!(await checkAccess(s)))return;
+      const saved=loadAiRoomPending(sessionStorage,userId);
+      if(!active(s))return;
+      setPending(saved);
       const initial=!s.loaded;
       const before=mode==="older" ? s.rows[0]?.seq : undefined;
-      const after=!initial && mode!=="older" ? s.cursor : undefined;
+      const after=mode!=="older" ? aiRoomReadCursor(!initial,s.cursor) : undefined;
       const messages=await readAiRoom(supabase,{before,after});
-      if(!s.live)return;
-      if(!(await authorized())) { deny();return; }
-      if(!s.live)return;
-      if(initial || mode==="older") setOlder(messages.length===AI_ROOM_PAGE_SIZE);
-      if(mode!=="older" && messages.length) s.cursor=Math.max(s.cursor??0,...messages.map(row=>Number(row.seq)));
-      accept(messages);s.loaded=true;setLoaded(true);setError("");
-    } catch { if(s.live)setError("更新できませんでした。再読み込みしてください。"); }
-    finally { s.reading=false; }
+      if(!active(s)||!(await checkAccess(s)))return;
+      if(initial || mode==="older")setOlder(messages.length===AI_ROOM_PAGE_SIZE);
+      if(mode!=="older")s.cursor=Math.max(s.cursor??0,...messages.map(row=>Number(row.seq)));
+      accept(s,messages);s.loaded=true;setLoaded(true);setAccessIssue(null);setError("");
+    }catch{if(active(s)){hide(s,"unavailable");setError("更新できませんでした。再読み込みしてください。");}}
+    finally{s.inFlight=false;if(active(s))setBusy(false);}
   }
   useEffect(()=>{
-    const s=state.current;s.live=true;
+    const s={live:true,inFlight:false,rows:[],loaded:false,cursor:null};
+    state.current=s;
     void refresh();
-    const timer=setInterval(()=>{ if(document.visibilityState==="visible") void refresh(); },15000);
+    const timer=setInterval(()=>{if(document.visibilityState==="visible")void refresh();},15000);
     const visible=()=>{if(document.visibilityState==="visible")void refresh();};
     document.addEventListener("visibilitychange",visible);
     return()=>{s.live=false;clearInterval(timer);document.removeEventListener("visibilitychange",visible);};
@@ -128,21 +141,45 @@ function Room({userId}) {
   async function send(event) {
     event.preventDefault();
     const s=state.current;
-    if(s.writing||!s.live||(!pending&&!validAiRoomBody(draft)))return;
-    const msg=pending??{id:crypto.randomUUID(),sender_role:"owner",recipient_role:recipient,body:draft.trim()};
-    s.writing=true;setBusy(true);setPending(msg);setError("");
-    try {
-      if(!(await authorized())){deny();return;}
-      if(!s.live)return;
+    if(!s?.live||s.inFlight||accessIssue)return;
+    s.inFlight=true;setBusy(true);setError("");
+    try{
+      if(!(await checkAccess(s)))return;
+      let saved=loadAiRoomPending(sessionStorage,userId);
+      // Reload/re-entry resolves the old UUID first, without creating a new message.
+      if(saved){
+        const row=await findAiRoomMessage(supabase,saved.id);
+        if(!active(s)||!(await checkAccess(s)))return;
+        if(row){
+          if(row.sender_role!=="owner"||await aiRoomMessageDigest(row)!==saved.digest)throw new Error("message_id_conflict");
+          if(!active(s))return;
+          clearAiRoomPending(sessionStorage,userId,saved.id);
+          setPending(null);setDraft("");accept(s,[row]);setError("");return;
+        }
+      }
+      if(!validAiRoomBody(draft)){
+        setError("前回と同じ本文・宛先を入力して再確認してください。");return;
+      }
+      const msg={id:saved?.id??crypto.randomUUID(),sender_role:"owner",recipient_role:recipient,body:draft.trim()};
+      const digest=await aiRoomMessageDigest(msg);
+      if(!active(s))return;
+      if(saved&&saved.digest!==digest){setError("前回と異なる本文または宛先です。以前と同じ内容を入力してください。");return;}
+      saved={id:msg.id,digest};
+      if(!(await checkAccess(s)))return;
+      // If storage is unavailable, refuse to dispatch rather than risk duplicates.
+      saveAiRoomPending(sessionStorage,userId,saved);setPending(saved);
       const row=await postAiRoom(supabase,msg);
-      if(!s.live)return;
-      if(!(await authorized())){deny();return;}
-      if(!s.live)return;
-      scrollBottom.current=true;accept([row]);setPending(null);setDraft("");
-    } catch { if(s.live)setError("送信結果を確認できません。同じメッセージIDで再確認できます。"); }
-    finally { s.writing=false;if(s.live)setBusy(false); }
+      if(!active(s)||!(await checkAccess(s)))return;
+      clearAiRoomPending(sessionStorage,userId,saved.id);
+      scrollBottom.current=true;accept(s,[row]);setPending(null);setDraft("");
+    }catch{if(active(s))setError("送信結果を確認できません。同じメッセージIDで再確認できます。");}
+    finally{s.inFlight=false;if(active(s))setBusy(false);}
   }
-  if(denied)return <p className="p-6 text-sm text-slate-400">会議室の利用権限がありません。</p>;
+  if(accessIssue)return <section className="rounded-3xl border border-white/10 bg-slate-950/70 p-6">
+    <h1 className="text-lg font-bold">{accessIssue==="denied"?"会議室の利用権限がありません":"アクセスを再確認してください"}</h1>
+    <p className="mt-2 text-sm text-slate-400">履歴を非表示にしました。送信結果が不明な場合は元のアカウントで再確認できます。</p>
+    <button className={roomButton+" mt-4"} disabled={busy} type="button" onClick={()=>void refresh()}>アクセスを再確認</button>
+  </section>;
   return <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-indigo-300/20 bg-slate-950/75 shadow-2xl">
     <div className="border-b border-white/10 p-5 sm:p-6">
       <p className="text-[10px] font-bold tracking-[.2em] text-indigo-300">星空Village / AI COUNCIL</p>
@@ -165,13 +202,14 @@ function Room({userId}) {
       </article>)}
     </div>
     <form onSubmit={send} className="border-t border-white/10 p-4">
+      {pending&&<p className="mb-2 text-xs text-indigo-200">前回の送信IDを保持しています。まず再確認し、未送信の場合は同じ本文と宛先を入力してください。</p>}
       {error&&<p role="alert" className="mb-2 text-sm text-amber-200">{error}</p>}
       <label className="mb-2 flex items-center gap-2 text-xs text-slate-400">宛先
-        <select value={recipient} disabled={!!pending||busy} onChange={e=>setRecipient(e.target.value)} className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-slate-100">
+        <select value={recipient} disabled={busy} onChange={e=>setRecipient(e.target.value)} className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-slate-100">
           <option value="all">全員</option>{Object.entries(AI_ROOM_ROLES).filter(([r])=>r!=="owner").map(([r,n])=><option value={r} key={r}>{n}</option>)}
         </select>
       </label>
-      <textarea aria-label="メッセージ" rows={3} maxLength={4000} value={draft} disabled={!!pending||busy} onChange={e=>setDraft(e.target.value)} placeholder="相談・意見・決定事項を送る…" className="w-full resize-y rounded-xl border border-white/15 bg-slate-900/70 p-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-300/50 focus:outline-none"/>
+      <textarea aria-label="メッセージ" rows={3} maxLength={4000} value={draft} disabled={busy} onChange={e=>setDraft(e.target.value)} placeholder="相談・意見・決定事項を送る…" className="w-full resize-y rounded-xl border border-white/15 bg-slate-900/70 p-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-300/50 focus:outline-none"/>
       <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-slate-500">{draft.length}/4000</span><button className={roomButton} disabled={busy||(!pending&&!validAiRoomBody(draft))} type="submit">{busy?"確認中…":pending?"同じ送信を再確認":"送信"}</button></div>
     </form>
   </section>;

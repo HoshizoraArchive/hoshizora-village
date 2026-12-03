@@ -38,3 +38,36 @@ export async function postAiRoom(db, message) {
   if (!found.error && sameAiRoomMessage(found.data, message)) return found.data;
   throw new Error(found.data ? "message_id_conflict" : "message_outcome_unconfirmed");
 }
+
+// Only opaque retry metadata is persisted, never the conversation or message body.
+const PENDING_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const aiRoomPendingKey = userId => "ai-room-pending-v1:"+userId;
+export async function aiRoomMessageDigest(message) {
+  const bytes=new TextEncoder().encode(JSON.stringify([message.sender_role,message.recipient_role,message.body]));
+  const hash=await crypto.subtle.digest("SHA-256",bytes);
+  return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,"0")).join("");
+}
+export function loadAiRoomPending(storage,userId) {
+  const raw=storage.getItem(aiRoomPendingKey(userId));
+  if(raw===null)return null;
+  const value=JSON.parse(raw);
+  if(!PENDING_UUID.test(value?.id??"")||!/^[0-9a-f]{64}$/.test(value?.digest??""))throw new Error("invalid_pending");
+  return {id:value.id,digest:value.digest};
+}
+export function saveAiRoomPending(storage,userId,pending) {
+  storage.setItem(aiRoomPendingKey(userId),JSON.stringify(pending));
+  const saved=loadAiRoomPending(storage,userId);
+  if(saved.id!==pending.id||saved.digest!==pending.digest)throw new Error("pending_not_saved");
+}
+export function clearAiRoomPending(storage,userId,id) {
+  const current=loadAiRoomPending(storage,userId);
+  if(current?.id===id)storage.removeItem(aiRoomPendingKey(userId));
+}
+export async function findAiRoomMessage(db,id) {
+  const {data,error}=await db.from("ai_room_messages").select(AI_ROOM_FIELDS).eq("id",id).maybeSingle();
+  if(error)throw error;
+  return data;
+}
+export function aiRoomReadCursor(loaded,cursor) {
+  return loaded?(cursor??0):undefined;
+}
