@@ -17,7 +17,7 @@ async function fixture(t){
   if(msg.action==='read')return {messages:rows.filter(r=>r.seq>msg.after).slice(0,60)};
   const old=rows.find(r=>r.id===msg.id);
   if(old){assert.equal(old.body,msg.body);return {message:old};}
-  const row={id:msg.id,seq:rows.length+1,sender_role:msg.sender,recipient_role:msg.recipient,body:msg.body,created_at:'2026-12-03T00:00:00Z'};
+  const row={id:msg.id,seq:rows.length+1,sender_role:msg.sender,recipient_role:msg.recipient,body:msg.body,...(msg.room?{room:msg.room}:{}),created_at:'2026-12-03T00:00:00Z'};
   rows.push(row);return {message:row};
  };
  return {notes,state,rows,requests,request};
@@ -76,4 +76,18 @@ test('fixed origin, no redirects, input rejects owner and oversized payload',asy
  assert.deepEqual(await request({action:'read',after:0}),{messages:[]});
  assert.throws(()=>parseRoomNote('AI共同会議室_発言_'+randomUUID()+'.md',note('owner','all','fake')));
  assert.throws(()=>parseRoomNote('AI共同会議室_発言_'+randomUUID()+'.md',note('muse','all','星'.repeat(4001))));
+});
+
+test('project notes preserve channel; legacy general notes preserve receipt format',async t=>{
+ const f=await fixture(t),id=randomUUID(),name='AI共同会議室_発言_'+id+'.md';
+ const content='sender: muse\nrecipient: all\nroom: booth\n\nBlender test\n';
+ await writeFile(path.join(f.notes,name),content);
+ assert.equal(parseRoomNote(name,content).room,'booth');
+ assert.equal(parseRoomNote(name,note('muse','all','legacy')).room,undefined);
+ assert.throws(()=>parseRoomNote(name,content.replace('room: booth','room: invalid')));
+ await syncRoom(f);
+ const history=await readFile(path.join(f.notes,'AI共同会議室_履歴_000000000001_'+id+'.md'),'utf8');
+ assert.match(history,/\nroom: booth\n\nBlender test/);
+ assert.equal(f.rows[0].room,'booth');
+ assert.deepEqual(await syncRoom(f),{sent:0,received:0,conflicts:0,after:1});
 });

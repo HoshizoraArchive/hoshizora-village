@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "./_shared/supabaseAdmin.mjs";
-import { AI_ROOM_ROLES, validAiRoomBody } from "../../src/privateAiRoom.mjs";
+import { AI_ROOM_ROLES, validAiRoomBody, validAiRoomChannel } from "../../src/privateAiRoom.mjs";
 
 const PROD_URL = "https://dhfecpymvmursozfgjlr.supabase.co";
 const AI_SENDERS = new Set(["gapukun","muse","dottore"]);
@@ -31,10 +31,10 @@ export async function handlePrivateAiRoom(request,context={},deps={}) {
     if(body.action==="read"){
       if(keys.some(k=>!["action","after"].includes(k))||!Number.isSafeInteger(body.after)||body.after<0)return json(400,{code:"invalid_cursor"});
     }else if(body.action==="send"){
-      if(keys.some(k=>!["action","id","sender","body","recipient"].includes(k))||
-        typeof body.id!=="string"||!UUID.test(body.id)||!AI_SENDERS.has(body.sender)||!validAiRoomBody(body.body)||
+      if(keys.some(k=>!["action","id","sender","body","recipient","room"].includes(k))||
+        (Object.hasOwn(body,"room")&&!validAiRoomChannel(body.room))||typeof body.id!=="string"||!UUID.test(body.id)||!AI_SENDERS.has(body.sender)||!validAiRoomBody(body.body)||
         typeof body.recipient!=="string"||!(body.recipient==="all"||Object.hasOwn(AI_ROOM_ROLES,body.recipient)))return json(400,{code:"invalid_message"});
-      body={action:"send",id:body.id.toLowerCase(),sender:body.sender,recipient:body.recipient,body:body.body.trim()};
+      body={action:"send",id:body.id.toLowerCase(),sender:body.sender,recipient:body.recipient,body:body.body.trim(),...(Object.hasOwn(body,"room")?{room:body.room}:{})};
     }else return json(400,{code:"invalid_action"});
     const env=deps.readEnv??(key=>Netlify.env.get(key));
     const supabaseUrl=env("SUPABASE_URL"),supabaseServiceRoleKey=env("SUPABASE_SERVICE_ROLE_KEY");

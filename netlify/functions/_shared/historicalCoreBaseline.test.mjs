@@ -50,14 +50,15 @@ test("historical core baseline is the canonical audited Git blob", () => {
 });
 
 test("historical baseline is the oldest unique migration", () => {
-  assert.equal(migrationFilenames.length, 90);
-  assert.equal(new Set(migrationVersions).size, 90);
+  assert.equal(migrationFilenames.length, 91);
+  assert.equal(new Set(migrationVersions).size, 91);
   assert.equal(migrationFilenames[0], baselineFilename);
   assert.equal(
-    migrationFilenames.at(-2),
+    migrationFilenames.at(-3),
     "20261020124500_chia_source_monotonic_any_update.sql",
   );
-  assert.equal(migrationFilenames.at(-1), "20261203091103_private_ai_room.sql");
+  assert.equal(migrationFilenames.at(-2), "20261203091103_private_ai_room.sql");
+  assert.equal(migrationFilenames.at(-1), "20261203110737_ai_room_channels.sql");
 });
 
 test("historical baseline creates exactly the eight pre-notification core tables", () => {
