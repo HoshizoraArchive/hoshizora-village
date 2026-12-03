@@ -143,9 +143,11 @@ function Room({userId}) {
     const s=state.current;
     if(!s?.live||s.inFlight||accessIssue)return;
     s.inFlight=true;setBusy(true);setError("");
+    let firstAttemptId=null;
     try{
       if(!(await checkAccess(s)))return;
       let saved=loadAiRoomPending(sessionStorage,userId);
+      const recovering=Boolean(saved);
       // Reload/re-entry resolves the old UUID first, without creating a new message.
       if(saved){
         const row=await findAiRoomMessage(supabase,saved.id);
@@ -168,11 +170,23 @@ function Room({userId}) {
       if(!(await checkAccess(s)))return;
       // If storage is unavailable, refuse to dispatch rather than risk duplicates.
       saveAiRoomPending(sessionStorage,userId,saved);setPending(saved);
+      if(!recovering)firstAttemptId=msg.id;
       const row=await postAiRoom(supabase,msg);
       if(!active(s)||!(await checkAccess(s)))return;
       clearAiRoomPending(sessionStorage,userId,saved.id);
       scrollBottom.current=true;accept(s,[row]);setPending(null);setDraft("");
-    }catch{if(active(s))setError("送信結果を確認できません。同じメッセージIDで再確認できます。");}
+    }catch(e){
+      if(active(s)&&firstAttemptId&&e?.message==="message_definitively_rejected"){
+        // Only a first attempt can be safely released on its definitive rejection.
+        // Never release a UUID that may have had an earlier ambiguous dispatch.
+        if(await checkAccess(s)){
+          try{
+            clearAiRoomPending(sessionStorage,userId,firstAttemptId);
+            if(active(s)){setPending(null);setError("送信が拒否されました。内容を修正して送信してください。");}
+          }catch{if(active(s))setError("送信状態を確認できません。同じメッセージIDを保持します。");}
+        }
+      }else if(active(s))setError("送信結果を確認できません。同じメッセージIDで再確認できます。");
+    }
     finally{s.inFlight=false;if(active(s))setBusy(false);}
   }
   if(accessIssue)return <section className="rounded-3xl border border-white/10 bg-slate-950/70 p-6">

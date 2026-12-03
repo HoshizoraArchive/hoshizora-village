@@ -6,7 +6,7 @@ export const AI_ROOM_FIELDS = "id,seq,sender_role,recipient_role,body,created_at
 export const AI_ROOM_PAGE_SIZE = 60;
 export const AI_ROOM_BODY_LIMIT = 4000;
 export function validAiRoomBody(value) {
-  return typeof value === "string" && value.trim().length > 0 && [...value].length <= AI_ROOM_BODY_LIMIT;
+  return typeof value === "string" && value.trim().length > 0 && !value.includes("\u0000") && !/[\uD800-\uDFFF]/u.test(value) && [...value].length <= AI_ROOM_BODY_LIMIT;
 }
 export function mergeAiRoomMessages(oldRows, newRows) {
   const rows = new Map(oldRows.map(row => [row.id, row]));
@@ -36,7 +36,12 @@ export async function postAiRoom(db, message) {
   // Lost responses and retries use the same UUID, never another insert with a new ID.
   const found = await db.from("ai_room_messages").select(AI_ROOM_FIELDS).eq("id", message.id).maybeSingle();
   if (!found.error && sameAiRoomMessage(found.data, message)) return found.data;
-  throw new Error(found.data ? "message_id_conflict" : "message_outcome_unconfirmed");
+  if (!found.error && found.data) throw new Error("message_id_conflict");
+  // A reported DB rejection of this INSERT plus successful absence lookup is
+  // definite for this attempt, not proof that an earlier ambiguous attempt failed.
+  if (!found.error && !found.data && ["23514","23502","22021","22P02","42501"].includes(error?.code))
+    throw new Error("message_definitively_rejected");
+  throw new Error("message_outcome_unconfirmed");
 }
 
 // Only opaque retry metadata is persisted, never the conversation or message body.

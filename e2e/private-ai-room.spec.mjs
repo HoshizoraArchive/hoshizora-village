@@ -7,7 +7,7 @@ function session(){
   const user={id:ID,aud:"authenticated",role:"authenticated",email:"room@example.invalid",app_metadata:{provider:"email"},user_metadata:{},created_at:"2026-08-03T00:00:00Z"};
   return {access_token:encode({alg:"none",typ:"JWT"})+"."+encode({sub:ID,aud:"authenticated",exp:now+3600})+".test",refresh_token:"test-refresh",expires_at:now+3600,expires_in:3600,token_type:"bearer",user};
 }
-async function mockRoom(page,{signedIn=true,allowed=false,initialMessages=null,failOwnerAfterWrite=false}={}){
+async function mockRoom(page,{signedIn=true,allowed=false,initialMessages=null,failOwnerAfterWrite=false,rejectFirst=false}={}){
   const current=session(), messages=initialMessages??[{id:"22222222-2222-4222-8222-222222222222",seq:1,sender_role:"dottore",recipient_role:"gapukun",body:"合成テストの相談",created_at:"2026-12-03T00:00:00Z"}];
   let reads=0,writes=0,failOwner=false;
   if(signedIn) await page.addInitScript(s=>localStorage.setItem("sb-127-auth-token",JSON.stringify(s)),current);
@@ -21,6 +21,7 @@ async function mockRoom(page,{signedIn=true,allowed=false,initialMessages=null,f
     if(url.pathname.endsWith("/ai_room_messages")){
       if(req.method()==="POST"){
         writes++;
+        if(rejectFirst&&writes===1)return json({code:"23514",message:"constraint rejection"},400);
         const input=req.postDataJSON();
         const saved={...input,seq:messages.length+1,created_at:"2026-12-03T00:01:00Z"};
         messages.push(saved);
@@ -90,4 +91,19 @@ test("committed send followed by lost authorization check is resolved after relo
   await expect(page.getByText("確認が途切れる送信",{exact:true})).toHaveCount(1);
   await expect(page.getByRole("button",{name:"送信",exact:true})).toBeVisible();
   expect(calls.writes()).toBe(1);
+});
+
+
+test("definite first-send rejection releases pending ID and permits a different draft",async({page})=>{
+  const calls=await mockRoom(page,{allowed:true,rejectFirst:true});
+  await page.goto("/admin/ai-room");
+  await expect(page.getByText("合成テストの相談")).toBeVisible();
+  await page.getByLabel("メッセージ").fill("拒否される送信");
+  await page.getByRole("button",{name:"送信",exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("送信が拒否されました");
+  await expect(page.getByRole("button",{name:"同じ送信を再確認"})).toHaveCount(0);
+  await page.getByLabel("メッセージ").fill("修正した送信");
+  await page.getByRole("button",{name:"送信",exact:true}).click();
+  await expect(page.getByLabel("会議履歴").getByText("修正した送信",{exact:true})).toBeVisible();
+  expect(calls.writes()).toBe(2);
 });

@@ -44,3 +44,14 @@ test("retry UUID survives re-entry, is account scoped and has no plaintext body"
   clearAiRoomPending(store,"owner-a",message.id);
   assert.equal(loadAiRoomPending(store,"owner-a"),null);
 });
+
+
+test("definite DB rejection differs from an ambiguous send result",async()=>{
+  const dbFor=(code,lookupError=null)=>({from:()=>({insert:()=>({select:()=>({single:async()=>({error:{code}})})}),select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:lookupError})})})})});
+  await assert.rejects(postAiRoom(dbFor("23514"),msg),/message_definitively_rejected/);
+  await assert.rejects(postAiRoom(dbFor("23505"),msg),/message_outcome_unconfirmed/);
+  await assert.rejects(postAiRoom(dbFor("23514",{}),msg),/message_outcome_unconfirmed/);
+  assert.equal(validAiRoomBody(String.fromCharCode(0)),false);
+  assert.equal(validAiRoomBody(String.fromCharCode(0xd800)),false);
+  assert.equal(validAiRoomBody("星🌟"),true);
+});
