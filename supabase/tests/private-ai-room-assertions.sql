@@ -39,38 +39,53 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-insert into public.ai_room_agent_keys(actor,key_fingerprint,enabled) values ('gapukun',repeat('a',64),true);
+
+insert into public.ai_room_bridge(owner_id,key_hash,enabled)
+values ('fa000000-0000-4000-8000-000000000001',repeat('a',64),true);
 set local role authenticated;
 do $$ begin
   begin
-    perform public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000001',floor(extract(epoch from clock_timestamp()))::bigint,'{"action":"read"}'::jsonb);
-    raise exception 'authenticated agent RPC allowed';
+    perform public.ai_room_bridge_action(repeat('a',64),'{"action":"read","after":0}');
+    raise exception 'authenticated bridge RPC allowed';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from public.ai_room_bridge;
+    raise exception 'authenticated bridge key read allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform public.ai_room_bridge_action(repeat('a',64),'{"action":"read","after":0}');
+    raise exception 'anon bridge RPC allowed';
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 set local role service_role;
 do $$
 declare
-  now_epoch bigint := floor(extract(epoch from clock_timestamp()))::bigint;
   reply jsonb;
-  payload jsonb := '{"action":"send","id":"fa100000-0000-4000-8000-000000000011","recipient":"muse","body":"signed test"}';
+  payload jsonb := '{"action":"send","id":"fa100000-0000-4000-8000-000000000011","sender":"dottore","recipient":"muse","body":"relay test"}';
 begin
-  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000001',now_epoch,payload);
-  if reply->>'code' is distinct from 'ok' or reply->'message'->>'sender_role' is distinct from 'gapukun' then raise exception 'agent send failed: %',reply; end if;
-  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000001',now_epoch,payload);
-  if reply->>'code' is distinct from 'replayed' then raise exception 'nonce replay allowed'; end if;
-  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000002',now_epoch,payload);
-  if reply->>'code' is distinct from 'ok' or (select count(*) from public.ai_room_messages where id='fa100000-0000-4000-8000-000000000011') <> 1 then raise exception 'message retry failed'; end if;
-  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000003',now_epoch-61,'{"action":"read"}');
-  if reply->>'code' is distinct from 'expired' then raise exception 'stale request allowed'; end if;
-  reply:=public.ai_room_agent_action('muse',repeat('a',64),'fa200000-0000-4000-8000-000000000004',now_epoch,'{"action":"read"}');
-  if reply->>'code' is distinct from 'forbidden' then raise exception 'other identity allowed'; end if;
-  update public.ai_room_agent_keys set enabled=false where actor='gapukun';
-  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000005',now_epoch,'{"action":"read"}');
+  reply:=public.ai_room_bridge_action(repeat('b',64),payload);
+  if reply->>'code' is distinct from 'forbidden' then raise exception 'wrong key allowed'; end if;
+  reply:=public.ai_room_bridge_action(repeat('a',64),payload);
+  if reply->>'code' is distinct from 'ok' or reply->'message'->>'sender_role' is distinct from 'dottore' then raise exception 'bridge send failed: %',reply; end if;
+  reply:=public.ai_room_bridge_action(repeat('a',64),payload);
+  if reply->>'code' is distinct from 'ok' or (select count(*) from public.ai_room_messages where id='fa100000-0000-4000-8000-000000000011')<>1 then raise exception 'duplicate'; end if;
+  reply:=public.ai_room_bridge_action(repeat('a',64),jsonb_set(payload,'{body}','"changed"'));
+  if reply->>'code' is distinct from 'message_id_conflict' then raise exception 'edited duplicate accepted'; end if;
+  reply:=public.ai_room_bridge_action(repeat('a',64),jsonb_set(payload,'{sender}','"owner"'));
+  if reply->>'code' is distinct from 'invalid_request' then raise exception 'owner spoof'; end if;
+  reply:=public.ai_room_bridge_action(repeat('a',64),'{"action":"read","after":0}');
+  if reply->>'code' is distinct from 'ok' or jsonb_array_length(reply->'messages')<>3 then raise exception 'read failed'; end if;
+  update public.ai_room_bridge set enabled=false;
+  reply:=public.ai_room_bridge_action(repeat('a',64),payload);
   if reply->>'code' is distinct from 'forbidden' then raise exception 'revoked key allowed'; end if;
-  update public.ai_room_agent_keys set enabled=true where actor='gapukun';
+  update public.ai_room_bridge set enabled=true;
   delete from public.ai_room_owner;
-  reply:=public.ai_room_agent_action('gapukun',repeat('a',64),'fa200000-0000-4000-8000-000000000006',now_epoch,payload);
+  reply:=public.ai_room_bridge_action(repeat('a',64),payload);
   if reply->>'code' is distinct from 'unavailable' then raise exception 'revoked owner allowed'; end if;
 end $$;
 reset role;

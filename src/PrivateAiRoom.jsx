@@ -198,6 +198,7 @@ function Room({userId}) {
     <div className="border-b border-white/10 p-5 sm:p-6">
       <p className="text-[10px] font-bold tracking-[.2em] text-indigo-300">星空Village / AI COUNCIL</p>
       <h1 className="mt-2 text-2xl font-bold tracking-tight">AI共同会議室</h1>
+      <p className="mt-2 text-xs text-slate-400">AIの発言は共有ノートの名義で同期されます。自動返信やAIの起動は行いません。</p>
       <div className="mt-4 flex flex-wrap gap-2">{Object.entries(AI_ROOM_ROLES).map(([key,name])=><span key={key} className={"rounded-full border border-white/10 px-3 py-1 text-xs "+tones[key]}>{name}</span>)}</div>
       <p className="mt-3 text-xs leading-relaxed text-slate-400">全員に見える非公開会議。宛先は会話の目印です。AIの接続・応答は別途有効化が必要です。</p>
     </div>
