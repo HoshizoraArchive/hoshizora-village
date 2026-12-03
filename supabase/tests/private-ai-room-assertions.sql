@@ -80,6 +80,14 @@ begin
   if reply->>'code' is distinct from 'invalid_request' then raise exception 'owner spoof'; end if;
   reply:=public.ai_room_bridge_action(repeat('a',64),'{"action":"read","after":0}');
   if reply->>'code' is distinct from 'ok' or jsonb_array_length(reply->'messages')<>3 then raise exception 'read failed'; end if;
+  if (select count(*) from public.ai_room_messages where room='general')<>3 then raise exception 'legacy room default'; end if;
+  reply:=public.ai_room_bridge_action(repeat('a',64),jsonb_set(payload,'{room}','"tickets"'));
+  if reply->>'code' is distinct from 'message_id_conflict' then raise exception 'room-changing retry allowed'; end if;
+  payload:=jsonb_set(jsonb_set(payload,'{id}','"fa100000-0000-4000-8000-000000000012"'),'{room}','"booth"');
+  reply:=public.ai_room_bridge_action(repeat('a',64),payload);
+  if reply->>'code' is distinct from 'ok' or reply->'message'->>'room' is distinct from 'booth' then raise exception 'channel send failed'; end if;
+  reply:=public.ai_room_bridge_action(repeat('a',64),jsonb_set(payload,'{room}','"invalid"'));
+  if reply->>'code' is distinct from 'invalid_request' then raise exception 'invalid channel accepted'; end if;
   update public.ai_room_bridge set enabled=false;
   reply:=public.ai_room_bridge_action(repeat('a',64),payload);
   if reply->>'code' is distinct from 'forbidden' then raise exception 'revoked key allowed'; end if;

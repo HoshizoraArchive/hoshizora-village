@@ -29,9 +29,9 @@ async function mockRoom(page,{signedIn=true,allowed=false,initialMessages=null,f
         return json(saved,201);
       }
       reads++;
-      const id=url.searchParams.get("id"),seq=url.searchParams.get("seq"),order=url.searchParams.get("order"),limit=Number(url.searchParams.get("limit")||60);
+      const room=url.searchParams.get("room"),id=url.searchParams.get("id"),seq=url.searchParams.get("seq"),order=url.searchParams.get("order"),limit=Number(url.searchParams.get("limit")||60);
       if(id?.startsWith("eq."))return json(messages.filter(row=>row.id===id.slice(3)));
-      return json(messages.filter(row=>!seq||(seq.startsWith("gt.")?row.seq>Number(seq.slice(3)):row.seq<Number(seq.slice(3)))).sort((a,b)=>order?.includes("asc")?a.seq-b.seq:b.seq-a.seq).slice(0,limit));
+      return json(messages.filter(row=>!room||room==="eq."+(row.room??"general")).filter(row=>!seq||(seq.startsWith("gt.")?row.seq>Number(seq.slice(3)):row.seq<Number(seq.slice(3)))).sort((a,b)=>order?.includes("asc")?a.seq-b.seq:b.seq-a.seq).slice(0,limit));
     }
     return json([]);
   });
@@ -106,4 +106,33 @@ test("definite first-send rejection releases pending ID and permits a different 
   await page.getByRole("button",{name:"送信",exact:true}).click();
   await expect(page.getByLabel("会議履歴").getByText("修正した送信",{exact:true})).toBeVisible();
   expect(calls.writes()).toBe(2);
+});
+
+test("five rooms have separate histories and directed messages stay in their room",async({page})=>{
+  const calls=await mockRoom(page,{allowed:true,initialMessages:[
+    {id:"22222222-2222-4222-8222-222222222222",seq:1,sender_role:"dottore",recipient_role:"all",body:"総合だけの発言",created_at:"2026-12-03T00:00:00Z",room:"general"},
+    {id:"33333333-3333-4333-8333-333333333333",seq:2,sender_role:"muse",recipient_role:"all",body:"チケットだけの発言",created_at:"2026-12-03T00:00:00Z",room:"tickets"}
+  ]});
+  await page.goto("/admin/ai-room");
+  await expect(page.getByText("総合だけの発言")).toBeVisible();
+  await expect(page.getByText("チケットだけの発言")).toHaveCount(0);
+  await page.getByRole("button",{name:"星空チケット",exact:true}).click();
+  await expect(page.getByText("チケットだけの発言")).toBeVisible();
+  await expect(page.getByText("総合だけの発言")).toHaveCount(0);
+  await page.getByLabel("宛先").selectOption("muse");
+  await page.getByLabel("メッセージ").fill("チケットの返信");
+  await page.getByRole("button",{name:"送信",exact:true}).click();
+  await expect(page.getByText("チケットの返信",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"星空Village RPG",exact:true}).click();
+  await expect(page.getByText("まだメッセージはありません。会議を始めましょう。")).toBeVisible();
+  await page.getByRole("button",{name:"星空Village SNS",exact:true}).click();
+  await expect(page.getByText("まだメッセージはありません。会議を始めましょう。")).toBeVisible();
+  await page.getByRole("button",{name:"BOOTH・収益化",exact:true}).click();
+  await expect(page.getByText("まだメッセージはありません。会議を始めましょう。")).toBeVisible();
+  await page.getByRole("button",{name:"総合会議室",exact:true}).click();
+  await expect(page.getByText("総合だけの発言")).toBeVisible();
+  await expect(page.getByText("チケットの返信",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"星空チケット",exact:true}).click();
+  await expect(page.getByText("チケットの返信",{exact:true})).toBeVisible();
+  expect(calls.writes()).toBe(1);
 });

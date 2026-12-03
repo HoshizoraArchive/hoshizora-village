@@ -6,7 +6,7 @@ import { constants, promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { validAiRoomBody, AI_ROOM_ROLES } from '../src/privateAiRoom.mjs';
+import { validAiRoomBody, AI_ROOM_ROLES, validAiRoomChannel } from '../src/privateAiRoom.mjs';
 
 export const ROOM_ENDPOINT='https://hoshizora-village.netlify.app/api/private-ai-room';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -57,18 +57,18 @@ export function parseRoomNote(name,text){
  const m=OUTBOX.exec(name);
  if(!m||!UUID.test(m[1]))fail('INVALID_NOTE_NAME');
  const normalized=text.replace(/\r\n/g,'\n');
- const match=/^sender: (gapukun|muse|dottore)\nrecipient: (all|owner|gapukun|muse|dottore)\n\n([\s\S]+)$/u.exec(normalized);
- if(!match||!validAiRoomBody(match[3].trim()))fail('INVALID_NOTE_FORMAT');
- return {action:'send',id:m[1],sender:match[1],recipient:match[2],body:match[3].trim()};
+ const match=/^sender: (gapukun|muse|dottore)\nrecipient: (all|owner|gapukun|muse|dottore)\n(?:room: (general|sns|tickets|rpg|booth)\n)?\n([\s\S]+)$/u.exec(normalized);
+ if(!match||!validAiRoomBody(match[4].trim()))fail('INVALID_NOTE_FORMAT');
+ return {action:'send',id:m[1],sender:match[1],recipient:match[2],body:match[4].trim(),...(match[3]&&match[3]!=="general"?{room:match[3]}:{})};
 }
 function validRow(r){
- return r&&UUID.test(r.id)&&Number.isSafeInteger(r.seq)&&r.seq>0&&Object.hasOwn(AI_ROOM_ROLES,r.sender_role)&&
+ return r&&validAiRoomChannel(r.room??"general")&&UUID.test(r.id)&&Number.isSafeInteger(r.seq)&&r.seq>0&&Object.hasOwn(AI_ROOM_ROLES,r.sender_role)&&
   validRecipient(r.recipient_role)&&validAiRoomBody(r.body)&&typeof r.created_at==='string'&&
   /^\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}(?::?\d{2})?)$/.test(r.created_at);
 }
 function mirrorText(row){
  return '# AI共同会議室\n\nmessage-id: '+row.id+'\nsequence: '+row.seq+'\nsender: '+row.sender_role+
-  '\nrecipient: '+row.recipient_role+'\ncreated-at: '+row.created_at+'\n\n'+row.body+'\n';
+  '\nrecipient: '+row.recipient_role+'\ncreated-at: '+row.created_at+((row.room??'general')==='general'?'':'\nroom: '+row.room)+'\n\n'+row.body+'\n';
 }
 async function safeState(state){
  try{
@@ -112,7 +112,7 @@ export async function syncRoom({notes,state,request}){
     throw e;
    }
    if(!validRow(result?.message)||result.message.id!==msg.id||result.message.sender_role!==msg.sender||
-     result.message.recipient_role!==msg.recipient||result.message.body!==msg.body)fail('UNCONFIRMED_SEND');
+     result.message.recipient_role!==msg.recipient||result.message.body!==msg.body||(result.message.room??"general")!==(msg.room??"general"))fail('UNCONFIRMED_SEND');
    await createOnce(receipt,JSON.stringify({digest,id:msg.id})+'\n');sent++;
   }
   for(let page=0;page<10;page++){

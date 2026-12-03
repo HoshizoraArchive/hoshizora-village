@@ -55,3 +55,11 @@ test("definite DB rejection differs from an ambiguous send result",async()=>{
   assert.equal(validAiRoomBody(String.fromCharCode(0xd800)),false);
   assert.equal(validAiRoomBody("星🌟"),true);
 });
+
+test("channel comparison and retry digest bind non-general messages to their room",async()=>{
+ const base={...msg,id:"10000000-0000-4000-8000-000000000001"};
+ assert.equal(sameAiRoomMessage(base,{...base,room:"general"}),true);
+ assert.equal(sameAiRoomMessage({...base,room:"sns"},{...base,room:"tickets"}),false);
+ assert.equal(await aiRoomMessageDigest(base),await aiRoomMessageDigest({...base,room:"general"}));
+ assert.notEqual(await aiRoomMessageDigest({...base,room:"sns"}),await aiRoomMessageDigest({...base,room:"tickets"}));
+});

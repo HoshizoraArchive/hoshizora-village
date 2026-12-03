@@ -29,3 +29,11 @@ test("DB revocation and wrong key remain denied; no data returned",async()=>{
   assert.equal(result.status,status);assert.deepEqual(await result.json(),{code});
  }
 });
+
+test("project room is forwarded; invalid room is rejected before DB",async()=>{
+ const r=await handlePrivateAiRoom(req({...msg,room:"booth"}),ctx,{readEnv:env,createClient:()=>({rpc:async(name,args)=>{
+  assert.equal(args.p_payload.room,"booth");return {data:{code:"ok",message:{...msg,room:"booth"}}};
+ }})});
+ assert.equal(r.status,200);
+ assert.equal((await handlePrivateAiRoom(req({...msg,room:"invalid"}),ctx,{readEnv:env,createClient:()=>assert.fail("DB accessed")})).status,400);
+});
