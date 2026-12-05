@@ -41,6 +41,7 @@ import "./rConnectPolish.css";
 import "./myStarChartPreview.css";
 import "./starLetterProfileNavigation.css";
 import "./profileMentionNavigation.css";
+import "./ryukoLight.css";
 
 const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
 const isBetaUsageAdminRoute = normalizedPath === "/admin/beta-usage";
