@@ -17,13 +17,9 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
         <div className="grid grid-cols-5 gap-1">
           {bottomNavItems.map((item) => {
             const isActive = activeTab === item.id;
-            const buttonClass = item.primary
-              ? `flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-gradient-to-br from-comet via-aurora to-sakura px-1 py-2 text-night-950 shadow-glow transition ${
-                  isActive ? "ring-2 ring-white/40" : ""
-                }`
-              : `flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition ${
-                  isActive ? "bg-comet/15 text-white ring-1 ring-comet/30" : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`;
+            const buttonClass = `flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition ${
+              isActive ? "bg-comet/15 text-white ring-1 ring-comet/30" : "text-slate-300 hover:bg-white/10 hover:text-white"
+            }`;
 
             return (
               <button
@@ -35,19 +31,13 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
                 onClick={() => onTabChange(item.id)}
                 type="button"
               >
-                <span
-                  className={
-                    item.primary
-                      ? "grid h-6 w-6 place-items-center rounded-full bg-night-950/15 text-night-950"
-                      : `grid h-6 w-6 place-items-center ${isActive ? "text-white" : "text-comet"}`
-                  }
-                >
+                <span className={`grid h-6 w-6 place-items-center ${isActive ? "text-white" : "text-comet"}`}>
                   <BottomNavIcon icon={item.icon} />
                 </span>
                 <span
                   className={`flex h-[12.5px] items-center justify-center whitespace-nowrap text-center font-black leading-tight ${
                     item.id === "profile" ? "text-[9px] tracking-tight" : "text-[10px]"
-                  } ${item.primary ? "text-night-950" : ""}`}
+                  }`}
                 >
                   {item.label}
                 </span>
