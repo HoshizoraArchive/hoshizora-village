@@ -163,8 +163,9 @@
 }
 
 /*
- * My Universe だけは「カード」ではなく、星空の上に流星便そのものを置く。
- * 観測タイムラインなど他画面のガラスカードは上記デザインをそのまま維持する。
+ * My Universe は「カード」ではなく、星空の上に流星便そのものを置く。
+ * フィード（観測タイムラインと各一覧）も同じ扱いに広げたものが末尾の節。
+ * 一覧に載らない単独表示など、その他の画面のガラスカードは上記デザインを維持する。
  */
 .my-universe-page .post-card-panel,
 .my-universe-page .post-card-panel.is-clickable:hover,
@@ -224,5 +225,102 @@
 
 /* カードがなくても流星便同士の呼吸は残す。 */
 .my-universe-page .content-feed-list > .post-card-panel + .post-card-panel {
+  margin-top: 1.5rem !important;
+}
+
+/*
+ * フィード（観測タイムライン／詳細・プロフィール・Archive 等の一覧）でも
+ * カードの器を外し、本文を景色の上に直接流す（ユーザー指示 2026-12-05）。
+ * - カード背景／枠／影／天体ガラスの反射（::before / ::after）と上辺の帯を撤去
+ * - 可読性は面ではなく文字影で担保（My Universe と同じ値）
+ * - 列の内側余白を詰め、本文は 15px → 16px に一段上げ、埋め込みは列幅いっぱい
+ * - 投稿同士の区切りは余白のみ
+ * 埋め込み（YouTube / 画像グリッド / Suno リンクカード）自体の形は残す。
+ */
+
+.timeline-post-list .post-card-panel,
+.content-feed-list .post-card-panel,
+.timeline-post-list .post-card-panel.is-clickable:hover,
+.content-feed-list .post-card-panel.is-clickable:hover,
+.timeline-post-list .post-card-panel.is-clickable:focus-visible,
+.content-feed-list .post-card-panel.is-clickable:focus-visible,
+.timeline-post-list .post-card-panel.is-clickable:active,
+.content-feed-list .post-card-panel.is-clickable:active {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  filter: none;
+}
+
+/* カードレスでもキーボード操作時の現在位置は失わせない。 */
+.timeline-post-list .post-card-panel.is-clickable:focus-visible,
+.content-feed-list .post-card-panel.is-clickable:focus-visible {
+  outline: 2px solid rgb(125 223 255 / 0.58);
+  outline-offset: 4px;
+}
+
+.timeline-post-list .post-card-panel::before,
+.timeline-post-list .post-card-panel::after,
+.content-feed-list .post-card-panel::before,
+.content-feed-list .post-card-panel::after {
+  display: none;
+}
+
+.timeline-post-list .post-card-panel > .h-1,
+.content-feed-list .post-card-panel > .h-1 {
+  display: none;
+}
+
+/* 列の端まで本文と埋め込みを広げる（縦の呼吸はそのまま）。 */
+.timeline-post-list .post-card-panel .post-card-content,
+.content-feed-list .post-card-panel .post-card-content {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.content-feed-list {
+  padding-inline: 0.25rem;
+}
+
+/* 本文は背景上でも読めるよう、面ではなく文字影だけを残す。 */
+.timeline-post-list .post-card-panel .post-card-content > p.text-slate-100,
+.content-feed-list .post-card-panel .post-card-content > p.text-slate-100 {
+  text-shadow:
+    0 1px 8px rgb(0 5 20 / 0.58),
+    0 0 18px rgb(0 8 30 / 0.24);
+}
+
+/* フィード本文だけ一段上げる（詳細表示の 16/18px には触れない）。 */
+.timeline-post-list .post-card-panel .post-card-content > p.text-\[15px\],
+.content-feed-list .post-card-panel .post-card-content > p.text-\[15px\] {
+  font-size: 1rem;
+}
+
+/* 共鳴 / 星文 / Archive も「箱」を消して、文字とアイコンだけにする。 */
+.timeline-post-list .post-card-panel .post-card-content > .mt-5.flex.flex-wrap.gap-3 > button:nth-child(-n + 3),
+.timeline-post-list .post-card-panel .post-card-content > .mt-5.flex.flex-wrap.gap-3 > button:nth-child(-n + 3):hover:not(:disabled),
+.timeline-post-list .post-card-panel .post-card-content > .mt-5.flex.flex-wrap.gap-3 > button:nth-child(-n + 3):focus-visible,
+.content-feed-list .post-card-panel .post-card-content > .mt-5.flex.flex-wrap.gap-3 > button:nth-child(-n + 3),
+.content-feed-list .post-card-panel .post-card-content > .mt-5.flex.flex-wrap.gap-3 > button:nth-child(-n + 3):hover:not(:disabled),
+.content-feed-list .post-card-panel .post-card-content > .mt-5.flex.flex-wrap.gap-3 > button:nth-child(-n + 3):focus-visible {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 三点メニューも丸いガラス背景を外す（ドロップダウン本体は残す）。 */
+.timeline-post-list .post-card-panel > .absolute.right-3.top-3 > button,
+.content-feed-list .post-card-panel > .absolute.right-3.top-3 > button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* カードがなくても流星便同士の呼吸は残す。 */
+.timeline-post-list > .post-card-panel + .post-card-panel,
+.content-feed-list > .post-card-panel + .post-card-panel {
   margin-top: 1.5rem !important;
 }
