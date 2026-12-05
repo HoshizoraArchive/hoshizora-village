@@ -18,8 +18,8 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
           {bottomNavItems.map((item) => {
             const isActive = activeTab === item.id;
             const buttonClass = item.primary
-              ? `-mt-5 flex min-h-16 flex-col items-center justify-center gap-1 rounded-3xl bg-gradient-to-br from-comet via-aurora to-sakura px-2 pb-2 pt-2 text-night-950 shadow-glow transition hover:scale-[1.03] ${
-                  isActive ? "-translate-y-1 ring-2 ring-white/40" : ""
+              ? `flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-gradient-to-br from-comet via-aurora to-sakura px-1 py-2 text-night-950 shadow-glow transition ${
+                  isActive ? "ring-2 ring-white/40" : ""
                 }`
               : `flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition ${
                   isActive ? "bg-comet/15 text-white ring-1 ring-comet/30" : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -38,7 +38,7 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
                 <span
                   className={
                     item.primary
-                      ? "grid h-9 w-9 place-items-center rounded-full bg-night-950/15 text-night-950"
+                      ? "grid h-6 w-6 place-items-center rounded-full bg-night-950/15 text-night-950"
                       : `grid h-6 w-6 place-items-center ${isActive ? "text-white" : "text-comet"}`
                   }
                 >
@@ -60,7 +60,7 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
 
 export function BottomNavIcon({ icon }) {
   if (icon === "plus") {
-    return <span className="text-2xl leading-none">+</span>;
+    return <span className="text-xl leading-none">+</span>;
   }
 
   if (icon === "telescope") {
