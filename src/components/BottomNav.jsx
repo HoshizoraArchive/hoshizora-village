@@ -14,7 +14,7 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
       className="bottom-navigation fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-5"
     >
       <div className="mx-auto max-w-2xl rounded-3xl border border-white/15 bg-night-950/85 px-2 py-2 shadow-[0_0_40px_rgba(125,223,255,0.16)] backdrop-blur-2xl">
-        <div className="grid grid-cols-5 items-end gap-1">
+        <div className="grid grid-cols-5 gap-1">
           {bottomNavItems.map((item) => {
             const isActive = activeTab === item.id;
             const buttonClass = item.primary
@@ -45,7 +45,9 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
                   <BottomNavIcon icon={item.icon} />
                 </span>
                 <span
-                  className={`text-center text-[10px] font-black leading-tight ${item.primary ? "text-night-950" : ""}`}
+                  className={`flex h-[12.5px] items-center justify-center whitespace-nowrap text-center font-black leading-tight ${
+                    item.id === "profile" ? "text-[9px] tracking-tight" : "text-[10px]"
+                  } ${item.primary ? "text-night-950" : ""}`}
                 >
                   {item.label}
                 </span>
