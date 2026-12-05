@@ -1,0 +1,189 @@
+/*
+ * 流光（りゅうこう）デザイン層 — 第1弾（トップ面中心）。
+ *
+ * 星空Village の夜空とガラスの上に「流れる光」を重ねる装飾専用レイヤー。
+ * 機能・文言・レイアウトには触れず、既存クラスの縁と帯だけに光を足す。
+ *
+ * - .glass-panel（流星便カードを除く）: 縁を金と水色の光がゆっくり周回する
+ * - ボトムナビ: バーの縁に同じ周回光、選択中タブの下に流れる光の帯
+ * - 流星便カード: 上辺のグラデーション帯に光の流れ（既存の ::before/::after は不変）
+ * - 背景: 細い光の軌跡が2本、静かに漂う
+ *
+ * prefers-reduced-motion では全てのアニメーションを止め、光は静止したまま残す。
+ */
+
+@property --ryuko-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ryukoRingSpin {
+  to {
+    --ryuko-angle: 360deg;
+  }
+}
+
+@keyframes ryukoBarFlow {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@keyframes ryukoTrailDriftA {
+  from {
+    transform: rotate(-13deg) translate3d(-2.5%, -6px, 0);
+  }
+  to {
+    transform: rotate(-13deg) translate3d(2.5%, 8px, 0);
+  }
+}
+
+@keyframes ryukoTrailDriftB {
+  from {
+    transform: rotate(-13deg) translate3d(2%, 5px, 0);
+  }
+  to {
+    transform: rotate(-13deg) translate3d(-2%, -7px, 0);
+  }
+}
+
+/* --- ガラスパネルとボトムナビのバー: 縁を光が周回する --- */
+
+.glass-panel:not(.post-card-panel) {
+  position: relative;
+}
+
+.bottom-navigation > div {
+  position: relative;
+}
+
+.glass-panel:not(.post-card-panel)::before,
+.bottom-navigation > div::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--ryuko-angle, 0deg),
+    transparent 0deg,
+    rgb(125 223 255 / 0.55) 55deg,
+    rgb(255 217 138 / 0.95) 95deg,
+    rgb(255 255 255 / 0.9) 112deg,
+    rgb(255 217 138 / 0.95) 130deg,
+    rgb(125 223 255 / 0.55) 170deg,
+    transparent 225deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.85;
+  pointer-events: none;
+  animation: ryukoRingSpin 7s linear infinite;
+}
+
+/* --- ボトムナビ: 選択中タブの下に流れる光の帯 --- */
+
+.bottom-navigation button[aria-current="page"] {
+  position: relative;
+}
+
+.bottom-navigation button[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  z-index: 1;
+  width: 56%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 217 138 / 0.95) 30%,
+    rgb(125 223 255 / 0.95) 70%,
+    transparent
+  );
+  background-size: 220% 100%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: ryukoBarFlow 3.2s ease-in-out infinite alternate;
+}
+
+/* --- 流星便カード: 上辺の帯に光の流れ --- */
+
+.post-card-panel > .h-1 {
+  background-size: 220% 100%;
+  animation: ryukoBarFlow 6s ease-in-out infinite alternate;
+}
+
+/* --- 背景: 漂う細い光の軌跡 --- */
+
+.cosmic-background::before,
+.cosmic-background::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  border-radius: 999px;
+  mix-blend-mode: screen;
+  filter: blur(7px);
+  pointer-events: none;
+}
+
+.cosmic-background::before {
+  top: 15%;
+  left: -25%;
+  width: 150%;
+  height: 90px;
+  background: linear-gradient(
+    90deg,
+    transparent 8%,
+    rgb(125 223 255 / 0.07) 34%,
+    rgb(255 217 138 / 0.12) 50%,
+    rgb(125 223 255 / 0.07) 66%,
+    transparent 92%
+  );
+  transform: rotate(-13deg);
+  animation: ryukoTrailDriftA 17s ease-in-out infinite alternate;
+}
+
+.cosmic-background::after {
+  top: 56%;
+  left: -25%;
+  width: 150%;
+  height: 54px;
+  background: linear-gradient(
+    90deg,
+    transparent 12%,
+    rgb(125 223 255 / 0.05) 38%,
+    rgb(255 217 138 / 0.09) 55%,
+    rgb(125 223 255 / 0.05) 72%,
+    transparent 90%
+  );
+  transform: rotate(-13deg);
+  animation: ryukoTrailDriftB 23s ease-in-out infinite alternate;
+}
+
+/* --- 動きを減らす設定では全て止める --- */
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-panel:not(.post-card-panel)::before,
+  .bottom-navigation > div::before,
+  .bottom-navigation button[aria-current="page"]::after,
+  .post-card-panel > .h-1,
+  .cosmic-background::before,
+  .cosmic-background::after {
+    animation: none;
+  }
+}
