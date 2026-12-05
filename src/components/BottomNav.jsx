@@ -4,7 +4,7 @@ export const bottomNavItems = [
   { id: "rconnect", label: "Re:Connect", icon: "bell" },
   { id: "post", label: "流星便", icon: "plus", primary: true },
   { id: "archive", label: "Archive", icon: "bookmark" },
-  { id: "profile", label: "My Universe", ariaLabel: "My Universe", icon: "asterism", compactLabel: true },
+  { id: "profile", label: "My Universe", ariaLabel: "My Universe", icon: "asterism" },
 ];
 
 export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
@@ -46,7 +46,7 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
                 </span>
                 <span
                   className={`flex h-[12.5px] items-center justify-center whitespace-nowrap text-center font-black leading-tight ${
-                    item.compactLabel ? "text-[9px] tracking-tight" : "text-[10px]"
+                    item.id === "profile" ? "text-[9px] tracking-tight" : "text-[10px]"
                   } ${item.primary ? "text-night-950" : ""}`}
                 >
                   {item.label}
