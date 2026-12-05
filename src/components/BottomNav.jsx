@@ -11,7 +11,7 @@ export function BottomNav({ activeTab, onTabChange, onboardingTarget = "" }) {
   return (
     <nav
       aria-label="星空Village bottom navigation"
-      className="bottom-navigation fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-5"
+      className="bottom-navigation fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] sm:px-5"
     >
       <div className="mx-auto max-w-2xl rounded-3xl border border-white/15 bg-night-950/85 px-2 py-2 shadow-[0_0_40px_rgba(125,223,255,0.16)] backdrop-blur-2xl">
         <div className="grid grid-cols-5 gap-1">
